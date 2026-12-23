@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Archive Parity Desk</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header><div class="topline">Digital archive lab / Recovery rehearsal</div><h1>Archive Parity Desk</h1><p>Two parity blocks. Up to two known missing data blocks. No network, no real archive files.</p></header>
+<main>
+<section class="setup" aria-labelledby="setupTitle">
+  <h2 id="setupTitle">1. Encode a catalog record</h2>
+  <label for="text">Synthetic record <span id="bytesCount"></span></label>
+  <textarea id="text" rows="3" maxlength="192" spellcheck="false"></textarea>
+  <div class="controls"><label for="count">Data blocks <select id="count"><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option></select></label><button id="encode" class="primary">Encode record</button><button id="sample">Reset sample</button></div>
+</section>
+<section class="workspace" aria-labelledby="workTitle">
+  <div class="workhead"><h2 id="workTitle">2. Remove data blocks</h2><p id="stats"></p></div>
+  <p class="explainer">Mark known erasures, then recover from the surviving blocks. The parity blocks stay available. Bytes are shown in hexadecimal.</p>
+  <div class="legend"><span class="key erased">Missing</span><span class="key recovered">Recovered</span><span class="key parity">Parity</span></div>
+  <div id="blocks"></div>
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+  <div class="controls"><button id="recover" class="primary">Recover missing blocks</button><button id="export" disabled>Export JSON evidence</button></div>
+  <div id="result" aria-live="polite"></div>
+</section>
+<aside><h2>How recovery works</h2><p><strong>P</strong> is the XOR of the data blocks; <strong>Q</strong> is a weighted XOR in GF(256). The two independent equations solve for two unknown bytes in each column. The coefficients are distinct and nonzero.</p><p>An <strong>erasure</strong> has a known missing location. Silent corruption has an unknown location and is not repaired here. The app compares restored bytes against a separately retained synthetic reference and checks both parity blocks; two erasures plus corruption may not be detectable by parity alone.</p><p>CRC-32 is a non-cryptographic checksum and not a security guarantee. This is a learning prototype, not an archive backup product. Use only synthetic text.</p></aside>
+</main>
+<footer>AI-assisted educational prototype · self-contained offline demonstration</footer>
+<script>/*CORE*/</script><script>/*APP*/</script>
+</body></html>

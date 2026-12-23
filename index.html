@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Archive Parity Desk</title>
+<style>:root{color-scheme:light;--ink:#203632;--deep:#214e45;--accent:#e6c98b;--line:#cbd5cf;--paper:#f0f3ee;--missing:#fbe5db;--good:#dbece0;--p:#e0e7e5}
+*{box-sizing:border-box}body{margin:0;font:16px/1.55 system-ui,Segoe UI,sans-serif;color:var(--ink);background:var(--paper)}
+header{background:var(--deep);color:#f4f6f1;padding:2.1rem max(1rem,calc((100% - 1140px)/2)) 1.8rem}
+.topline{font-size:.875rem;letter-spacing:.07em;text-transform:uppercase;color:var(--accent)}h1{font:700 clamp(2rem,5vw,3.3rem)/1.2 Georgia,serif;margin:.4rem 0}header p{margin:.25rem 0}
+main{max-width:1180px;margin:auto;padding:1rem;display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,280px);gap:1rem}
+section,aside{border:1px solid var(--line);background:white;padding:1.25rem;min-width:0}
+.setup{grid-column:1/-1}.workspace{grid-column:1}h2{font-size:1.18rem;line-height:1.3;margin:0 0 1rem}
+label{font-size:.93rem;font-weight:650;display:block}#bytesCount{font-weight:400;color:#45645b;float:right}
+textarea{width:100%;display:block;margin:.5rem 0 1rem;padding:.8rem;border:1px solid #6b8880;color:var(--ink);font:1rem/1.5 ui-monospace,Consolas,monospace;resize:vertical}
+.controls{display:flex;flex-wrap:wrap;gap:.65rem;align-items:center}
+select,button{font:600 .93rem/1.3 system-ui,Segoe UI,sans-serif;color:var(--ink);border:1px solid #78938a;background:#fff;border-radius:3px;padding:.65rem .8rem;cursor:pointer}select{margin-left:.4rem}
+button.primary{background:var(--deep);color:white;border-color:var(--deep)}button:disabled{opacity:.52;cursor:not-allowed}button:hover:not(:disabled){box-shadow:inset 0 0 0 1px currentColor}button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #b88428;outline-offset:2px}
+.workhead h2{margin:0}.workhead p,.explainer{font-size:.9rem;margin:.45rem 0 .9rem;color:#3c5c52}.legend{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 1rem}.key{font-size:.875rem;padding:.17rem .5rem;border:1px solid #cad4ce}.erased{background:var(--missing)!important}.recovered{background:var(--good)!important}.parity{background:var(--p)!important}
+.shard{display:grid;grid-template-columns:40px minmax(0,1fr) 116px;align-items:center;gap:10px;padding:.6rem;border-top:1px solid var(--line);background:#f8faf8}.shard:last-child{border-bottom:1px solid var(--line)}
+.shardlabel{font:700 1rem ui-monospace,Consolas,monospace}.bytes{display:flex;flex-wrap:wrap;gap:4px}.bytes span{border:1px solid #c5d3ca;padding:.09rem .28rem;background:rgba(255,255,255,.6);font: .875rem/1.35 ui-monospace,Consolas,monospace}.shard button{font-size:.875rem;padding:.46rem .35rem}.rowdesc{font-size:.875rem;padding:.4rem;text-align:center}
+.status{padding:.75rem 1rem;border-left:4px solid #b88428;background:#fcf4e2;margin:1rem 0}.status.bad{border-color:#a43828;background:var(--missing)}.status.good{border-color:#327747;background:var(--good)}
+#result p{overflow-wrap:anywhere;margin:.65rem 0}.mono{font: .875rem/1.6 ui-monospace,Consolas,monospace;color:#294f44}aside p{font-size:.96rem;margin:0 0 1rem}aside p:last-child{margin-bottom:0}footer{max-width:1180px;padding:0 1rem 1rem;margin:auto;font-size:.875rem;color:#4e655d}
+@media(max-width:780px){main{grid-template-columns:1fr}.setup,.workspace,aside{grid-column:1}}
+@media(max-width:460px){header{padding:1.25rem 1rem}main{padding:.65rem;gap:.65rem}section,aside{padding:.85rem}.shard{grid-template-columns:35px minmax(0,1fr);gap:5px}.shard button,.rowdesc{grid-column:2;justify-self:start}.controls>*{flex:1 1 auto}.bytes span{font-size:.875rem}.legend{gap:4px}}
+</style>
+</head>
+<body>
+<header><div class="topline">Digital archive lab / Recovery rehearsal</div><h1>Archive Parity Desk</h1><p>Two parity blocks. Up to two known missing data blocks. No network, no real archive files.</p></header>
+<main>
+<section class="setup" aria-labelledby="setupTitle">
+  <h2 id="setupTitle">1. Encode a catalog record</h2>
+  <label for="text">Synthetic record <span id="bytesCount"></span></label>
+  <textarea id="text" rows="3" maxlength="192" spellcheck="false"></textarea>
+  <div class="controls"><label for="count">Data blocks <select id="count"><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option></select></label><button id="encode" class="primary">Encode record</button><button id="sample">Reset sample</button></div>
+</section>
+<section class="workspace" aria-labelledby="workTitle">
+  <div class="workhead"><h2 id="workTitle">2. Remove data blocks</h2><p id="stats"></p></div>
+  <p class="explainer">Mark known erasures, then recover from the surviving blocks. The parity blocks stay available. Bytes are shown in hexadecimal.</p>
+  <div class="legend"><span class="key erased">Missing</span><span class="key recovered">Recovered</span><span class="key parity">Parity</span></div>
+  <div id="blocks"></div>
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+  <div class="controls"><button id="recover" class="primary">Recover missing blocks</button><button id="export" disabled>Export JSON evidence</button></div>
+  <div id="result" aria-live="polite"></div>
+</section>
+<aside><h2>How recovery works</h2><p><strong>P</strong> is the XOR of the data blocks; <strong>Q</strong> is a weighted XOR in GF(256). The two independent equations solve for two unknown bytes in each column. The coefficients are distinct and nonzero.</p><p>An <strong>erasure</strong> has a known missing location. Silent corruption has an unknown location and is not repaired here. The app compares restored bytes against a separately retained synthetic reference and checks both parity blocks; two erasures plus corruption may not be detectable by parity alone.</p><p>CRC-32 is a non-cryptographic checksum and not a security guarantee. This is a learning prototype, not an archive backup product. Use only synthetic text.</p></aside>
+</main>
+<footer>AI-assisted educational prototype · self-contained offline demonstration</footer>
+<script>/* Archive Parity Desk: synthetic erasure recovery in GF(256). */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.ArchiveParity = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  function mul(a, b) {
+    let p = 0;
+    while (b) {
+      if (b & 1) p ^= a;
+      a = (a << 1) ^ ((a & 128) ? 0x11d : 0);
+      b >>>= 1;
+    }
+    return p;
+  }
+  function inv(a) {
+    if (!a) throw new Error('Zero has no multiplicative inverse.');
+    let y = 1, x = a, n = 254;
+    while (n) {
+      if (n & 1) y = mul(y, x);
+      x = mul(x, x);
+      n >>>= 1;
+    }
+    return y;
+  }
+  function isBytes(a) {
+    return Array.isArray(a) && a.every(x => Number.isInteger(x) && x >= 0 && x <= 255);
+  }
+  function same(a,b) {
+    return a.length === b.length && a.every((x,i) => x === b[i]);
+  }
+  function parity(data) {
+    const size = data[0].length;
+    const p = Array(size).fill(0), q = Array(size).fill(0);
+    data.forEach((b,k) => b.forEach((x,j) => {
+      p[j] ^= x;
+      q[j] ^= mul(k+1,x);
+    }));
+    return {p,q};
+  }
+  function encode(bytes, count) {
+    if (!isBytes(bytes) || !bytes.length || bytes.length > 192)
+      throw new Error('Enter 1–192 UTF-8 bytes of synthetic text.');
+    if (!Number.isInteger(count) || count < 4 || count > 8)
+      throw new Error('Choose 4–8 data blocks.');
+    const size = Math.ceil(bytes.length/count);
+    const data = Array.from({length:count},(_,i) =>
+      Array.from({length:size},(_,j) => bytes[i*size+j] ?? 0));
+    return {data,...parity(data),size,length:bytes.length};
+  }
+  function restore(blocks, p, q) {
+    if (!Array.isArray(blocks) || blocks.length < 4 || blocks.length > 8 ||
+        !isBytes(p) || !isBytes(q) || p.length < 1 || p.length !== q.length ||
+        blocks.some(x=>x !== null && (!isBytes(x) || x.length !== p.length)))
+      throw new Error('Malformed block or parity length.');
+    const n = p.length, holes = [];
+    const data = blocks.map((x,i) => {
+      if (x === null) {holes.push(i);return Array(n).fill(0);}
+      return x.slice();
+    });
+    if (holes.length > 2) throw new Error('Recovery unavailable: at most two known data erasures can be solved.');
+    const remaining = parity(data);
+    const s = p.map((x,j)=>x ^ remaining.p[j]);
+    const t = q.map((x,j)=>x ^ remaining.q[j]);
+    if (holes.length === 1) data[holes[0]] = s.slice();
+    if (holes.length === 2) {
+      const [i,k] = holes, a=i+1, b=k+1, d=inv(a^b);
+      for (let j=0;j<n;j++) {
+        const x = mul(t[j] ^ mul(b,s[j]),d);
+        data[i][j]=x;
+        data[k][j]=s[j]^x;
+      }
+    }
+    const check=parity(data);
+    if (!same(check.p,p) || !same(check.q,q))
+      throw new Error('Parity mismatch. Unexpected corruption or bad parity is outside this demonstration.');
+    return {data,holes,parityVerified:true};
+  }
+  function crc32(bytes) {
+    let c = 0xffffffff;
+    for (const x of bytes) {
+      c ^= x;
+      for(let j=0;j<8;j++) c=(c>>>1)^((c&1)?0xedb88320:0);
+    }
+    return ((c^0xffffffff)>>>0).toString(16).padStart(8,'0');
+  }
+  function verify(data, original, length) {
+    const bytes = data.flat().slice(0,length);
+    return {bytes, exact:same(bytes,original), crc32:crc32(bytes), originalCRC32:crc32(original)};
+  }
+  return {mul,inv,parity,encode,restore,crc32,verify};
+});
+</script><script>'use strict';
+(() => {
+  const P=globalThis.ArchiveParity;
+  const $=id=>document.getElementById(id);
+  const sample='CATALOG 17 | Copper compass | Tray B4 | inspected 1963';
+  let encoded=null, original=[], marked=new Set(), recovered=null, evidence=null, error='';
+  const count=$('count'), input=$('text'), encoder=new TextEncoder();
+  const hex=x=>x.toString(16).padStart(2,'0').toUpperCase();
+  function byteStrip(bytes) {
+    const span=document.createElement('div');span.className='bytes';
+    bytes.forEach(x=>{const b=document.createElement('span');b.textContent=x===null?'··':hex(x);span.append(b);});
+    return span;
+  }
+  function build() {
+    try {
+      original=Array.from(encoder.encode(input.value));
+      encoded=P.encode(original,Number(count.value));
+      marked=new Set([0,3]); recovered=null;evidence=null;error='';
+      render();
+    }catch(e){encoded=null;recovered=null;evidence=null;error=e.message;render();}
+  }
+  function row(label,bytes,kind,action) {
+    const tr=document.createElement('div');tr.className='shard '+kind;
+    const name=document.createElement('span');name.className='shardlabel';name.textContent=label;
+    tr.append(name,byteStrip(bytes));
+    if(action)tr.append(action);
+    else{const info=document.createElement('span');info.className='rowdesc';info.textContent=kind==='parity'?'Available':kind;tr.append(info);}
+    return tr;
+  }
+  function render() {
+    $('bytesCount').textContent=encoder.encode(input.value).length+' / 192 bytes';
+    $('blocks').replaceChildren();
+    $('result').textContent='';
+    $('export').disabled=!evidence;
+    $('recover').disabled=!encoded || marked.size===0 || marked.size>2;
+    $('stats').textContent=encoded?`${encoded.data.length} data blocks · 2 parity blocks · ${encoded.size} bytes per block · ${encoded.data.length*encoded.size-encoded.length} padded bytes`:'No encoded set';
+    if(!encoded) {
+      $('status').textContent=error||'Encode the sample to begin.';$('status').className='status bad';return;
+    }
+    for(let i=0;i<encoded.data.length;i++){
+      const missing=marked.has(i);
+      const available=recovered?.data[i]||(missing?Array(encoded.size).fill(null):encoded.data[i]);
+      const button=document.createElement('button');button.type='button';
+      button.textContent=missing?'Unmark missing':'Mark missing';
+      button.setAttribute('aria-pressed',String(missing));
+      button.setAttribute('aria-label',`${missing?'Unmark missing':'Mark missing'} D${i+1}`);
+      button.onclick=()=>{if(missing)marked.delete(i);else marked.add(i);recovered=null;evidence=null;error='';render();const replacement=$('blocks').querySelectorAll('button')[i];replacement?.focus();};
+      $('blocks').append(row('D'+(i+1),available,missing?(recovered?'recovered':'erased'):'data',button));
+    }
+    $('blocks').append(row('P',encoded.p,'parity'),row('Q',encoded.q,'parity'));
+    const n=marked.size;
+    if(error){$('status').textContent=error;$('status').className='status bad';}
+    else if(evidence){
+      $('status').textContent=`Recovered ${n} / ${n} missing blocks. Exact byte match; both parity checks pass.`;
+      $('status').className='status good';
+    }else if(n>2){$('status').textContent=`${n} known erasures exceed the two-block limit. Recovery is disabled.`;$('status').className='status bad';}
+    else{$('status').textContent=n?`${n} known erasure${n===1?'':'s'} — ready to recover.`:'All data present. Mark a missing block to test recovery.';$('status').className='status';}
+    if(evidence) {
+      const output=document.createElement('p');output.textContent=evidence.recoveredText;
+      const check=document.createElement('p');check.className='mono';check.textContent=`Reference CRC-32 ${evidence.referenceCRC32.toUpperCase()} · recovered CRC-32 ${evidence.recoveredCRC32.toUpperCase()}`;
+      $('result').append(output,check);
+    }
+  }
+  function updateText() {
+    $('bytesCount').textContent=encoder.encode(input.value).length+' / 192 bytes';
+    encoded=null;marked=new Set();recovered=null;evidence=null;error='';
+    render();$('status').textContent='Text or block count changed. Encode to rebuild the set.';$('status').className='status';
+  }
+  input.addEventListener('input',updateText); count.addEventListener('change',updateText);
+  $('encode').onclick=build;
+  $('sample').onclick=()=>{input.value=sample;count.value='6';build();};
+  $('recover').onclick=()=>{
+    if(!encoded||marked.size===0||marked.size>2)return;
+    try {
+      recovered=P.restore(encoded.data.map((x,i)=>marked.has(i)?null:x),encoded.p,encoded.q);
+      const verified=P.verify(recovered.data,original,encoded.length);
+      if(!verified.exact)throw new Error('Recovered bytes do not match the synthetic reference.');
+      evidence={format:'archive-parity-desk/v1',syntheticDemo:true,fieldPolynomial:'0x11d',dataBlockCount:encoded.data.length,bytesPerBlock:encoded.size,paddingBytes:encoded.data.length*encoded.size-encoded.length,originalByteLength:encoded.length,erasedBlocks:recovered.holes.map(i=>'D'+(i+1)),sourceBytes:original,parityP:encoded.p,parityQ:encoded.q,recoveredDataBlocks:recovered.data,referenceCRC32:verified.originalCRC32,recoveredCRC32:verified.crc32,exactByteMatch:verified.exact,parityVerified:recovered.parityVerified,recoveredText:new TextDecoder().decode(Uint8Array.from(verified.bytes))};
+      error='';
+    }catch(e){error=e.message;evidence=null;recovered=null;}
+    render();
+  };
+  $('export').onclick=()=>{
+    if(!evidence)return;
+    const u=URL.createObjectURL(new Blob([JSON.stringify(evidence,null,2)+'\n'],{type:'application/json'}));
+    const a=document.createElement('a');a.href=u;a.download='archive-recovery.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
+  };
+  input.value=sample;count.value='6';build();
+})();
+</script>
+</body></html>
